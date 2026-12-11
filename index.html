@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>코딩 교구 대여 예약</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.js"></script>
+  <style>
+    :root {
+      --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      --ink: #2e2a47; --body: #3f3b55; --muted: #6b6880; --faint: #8a879c; --line: #e4e0f5;
+      --accent: #8e7cf0; --accent-ink: #5b4bc4;
+      --mint-bg: #e2f5eb; --mint-ink: #2e6b4f; --today: #fff8dc; --blocked: #f3f2f7; --pink-ink: #c2577a;
+    }
+    * { box-sizing: border-box; }
+    html { background: #faf9ff; }
+    body {
+      margin: 0; min-height: 100vh; font-family: var(--font); font-size: 16px; line-height: 1.6;
+      color: var(--body); background: transparent; word-break: keep-all; overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    .hidden { display: none !important; }
+
+    /* 배경: 은은한 파스텔 톤 색상들이 자연스럽게 번지는 소프트 그라디언트 */
+    .soft-bg {
+      position: fixed; inset: -10%; z-index: -1; pointer-events: none; filter: blur(40px);
+      background:
+        radial-gradient(circle at 15% 20%, #e6e0ff 0%, rgba(230,224,255,0) 60%),
+        radial-gradient(circle at 85% 15%, #d9eeff 0%, rgba(217,238,255,0) 60%),
+        radial-gradient(circle at 20% 85%, #ddf5e8 0%, rgba(221,245,232,0) 60%),
+        radial-gradient(circle at 80% 80%, #ffe4ec 0%, rgba(255,228,236,0) 60%),
+        #faf9ff;
+    }
+
+    main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 60px; }
+    header { text-align: center; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+    .subtitle { margin: 8px 0 0; color: var(--muted); }
+
+    .tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; }
+    .tab {
+      padding: 9px 22px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.8);
+      color: var(--muted); font-weight: 500; cursor: pointer;
+    }
+    .tab[aria-selected="true"] { background: #eeeafe; border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+    .card {
+      background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,.9); border-radius: 24px; box-shadow: 0 8px 32px rgba(120,110,180,.08);
+      padding: 24px; margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 16px; font-size: 18px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 10px; }
+    .num {
+      display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px;
+      background: #eeeafe; color: var(--accent-ink); font-size: 13px; font-weight: 700;
+    }
+
+    .notice { padding: 14px 16px; border-radius: 14px; background: #fff7e6; border: 1px solid #f5dfae; color: #8a5a00; margin-bottom: 20px; }
+    .notice code { background: rgba(0,0,0,.05); padding: 1px 6px; border-radius: 6px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .span-2 { grid-column: span 2; }
+    label.field { display: block; }
+    .label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--ink); }
+    .opt { font-size: 12px; font-weight: 500; color: var(--faint); margin-left: 4px; }
+    .input {
+      width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px;
+      background: rgba(255,255,255,.9); transition: border-color .15s, box-shadow .15s;
+    }
+    .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(142,124,240,.15); }
+    .input::placeholder { color: #b3b0c2; }
+    .hint { font-size: 12px; color: var(--faint); margin-top: 4px; }
+
+    .btn-primary {
+      display: block; width: 100%; margin-top: 18px; padding: 14px; border: 0; border-radius: 999px; cursor: pointer;
+      background: linear-gradient(135deg, #8e7cf0, #6fa8f5); color: #fff; font-weight: 600;
+      box-shadow: 0 6px 20px rgba(111,140,245,.25);
+    }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+    .btn-soft {
+      padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.9);
+      font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    }
+    .btn-soft:hover { border-color: var(--accent); color: var(--accent-ink); }
+    .btn-danger { padding: 6px 12px; border: 1px solid #f3c6d2; border-radius: 999px; background: #fff; color: var(--pink-ink); font-size: 13px; cursor: pointer; white-space: nowrap; }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .toolbar .grow { flex: 1; }
+    .range { font-weight: 600; color: var(--ink); padding: 0 6px; }
+
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table.tt { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
+    .tt th { font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px; }
+    .tt th .d { display: block; font-size: 12px; font-weight: 400; color: var(--faint); }
+    .tt th .hol { display: block; font-size: 12px; color: var(--pink-ink); font-weight: 600; }
+    .tt th.today { background: var(--today); border-radius: 10px; }
+    .tt td.p { width: 64px; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .cell {
+      height: 58px; border-radius: 12px; text-align: center; vertical-align: middle; font-size: 13px; line-height: 1.35;
+      border: 1px solid var(--line); background: rgba(255,255,255,.85);
+    }
+    .cell.today { background: var(--today); }
+    .cell.booked { background: var(--mint-bg); border-color: #c7ebd8; color: var(--mint-ink); }
+    .cell.booked b { display: block; font-weight: 600; }
+    .cell.blocked { background: var(--blocked); color: #b3b0c2; border-color: transparent; }
+    .cell button.add { width: 100%; height: 100%; border: 0; background: transparent; color: var(--faint); cursor: pointer; border-radius: 12px; }
+    .cell button.add:hover { color: var(--accent-ink); background: #f3f0ff; }
+
+    .list { list-style: none; margin: 0; padding: 0; }
+    .list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(228,224,245,.8); }
+    .list li:first-child { border-top: 0; }
+    .list .main { flex: 1; min-width: 0; }
+    .list .when { font-weight: 600; color: var(--ink); }
+    .list .who { font-size: 14px; color: var(--muted); }
+    .empty { color: var(--faint); text-align: center; padding: 20px 0; }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .stats-grid > div { min-width: 0; } /* 차트가 카드 밖으로 넘치지 않게 */
+    .stats-grid .wide { grid-column: span 2; }
+    .chart-box { position: relative; height: 320px; }
+    .summary { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 10px); z-index: 50; max-width: calc(100vw - 40px);
+      padding: 12px 18px; border-radius: 14px; color: #fff; font-size: 14px; opacity: 0; pointer-events: none;
+      transition: opacity .2s, transform .2s; background: #2e8b62; box-shadow: 0 8px 24px rgba(46,42,71,.2);
+    }
+    .toast.error { background: #c0392b; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    dialog { border: 0; border-radius: 20px; padding: 24px; width: min(380px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(46,42,71,.25); }
+    dialog::backdrop { background: rgba(46,42,71,.35); }
+    dialog p { margin: 0 0 14px; color: var(--ink); }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+    @media (max-width: 760px) {
+      main { padding: 28px 14px 48px; }
+      h1 { font-size: 26px; }
+      .card { padding: 18px; }
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .stats-grid { grid-template-columns: 1fr; }
+      .stats-grid .wide { grid-column: auto; }
+      .list li { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="soft-bg" aria-hidden="true"></div>
+
+  <main>
+    <header>
+      <h1>코딩 교구 대여 예약</h1>
+      <p class="subtitle">학년별 코딩 교구를 교시 단위로 예약해요</p>
+    </header>
+
+    <div id="configNotice" class="notice hidden"></div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-tab="book">예약</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="stats">통계</button>
+    </nav>
+
+    <!-- 예약 탭 -->
+    <section id="tab-book">
+      <!-- F1. 예약 등록 -->
+      <div class="card" id="formCard">
+        <h2><span class="num">1</span>예약 등록</h2>
+        <div class="form-grid">
+          <label class="field span-2"><span class="label">교구</span>
+            <select id="fKit" class="input"></select></label>
+          <label class="field"><span class="label">날짜</span>
+            <input id="fDate" type="date" class="input" /></label>
+          <label class="field"><span class="label">교시</span>
+            <select id="fPeriod" class="input"></select>
+            <div id="periodHint" class="hint hidden">수요일은 5교시까지예요</div></label>
+          <label class="field"><span class="label">교사 이름</span>
+            <input id="fTeacher" type="text" class="input" maxlength="20" placeholder="예: 김민지" autocomplete="off" /></label>
+          <label class="field"><span class="label">학년</span>
+            <select id="fGrade" class="input"></select></label>
+          <label class="field"><span class="label">반<span class="opt">선택</span></span>
+            <input id="fClass" type="number" class="input" min="1" max="15" placeholder="예: 2" /></label>
+          <label class="field"><span class="label">취소용 PIN</span>
+            <input id="fPin" type="password" class="input" inputmode="numeric" maxlength="4" placeholder="숫자 4자리" autocomplete="new-password" />
+            <div class="hint">예약을 취소할 때 필요해요</div></label>
+          <label class="field span-2"><span class="label">사용 목적<span class="opt">선택</span></span>
+            <input id="fPurpose" type="text" class="input" maxlength="100" placeholder="예: 코딩 외부강사 수업" autocomplete="off" /></label>
+        </div>
+        <button id="saveBtn" class="btn-primary">예약하기</button>
+      </div>
+
+      <!-- F2. 주간 시간표 -->
+      <div class="card">
+        <h2><span class="num">2</span>주간 시간표</h2>
+        <div class="toolbar">
+          <select id="ttKit" class="input" style="width:auto; min-width:200px"></select>
+          <span class="grow"></span>
+          <button class="btn-soft" id="prevWeek">◀ 이전 주</button>
+          <span class="range" id="weekRange"></span>
+          <button class="btn-soft" id="nextWeek">다음 주 ▶</button>
+          <button class="btn-soft" id="thisWeek">이번 주</button>
+        </div>
+        <div class="table-wrap"><table class="tt" id="timetable"></table></div>
+      </div>
+
+      <!-- F3. 예약 검색·취소 -->
+      <div class="card">
+        <h2><span class="num">3</span>예약 검색·취소</h2>
+        <div class="form-grid" style="margin-bottom:12px">
+          <label class="field"><span class="label">교사 이름</span>
+            <input id="sTeacher" type="text" class="input" placeholder="일부만 입력해도 돼요" autocomplete="off" /></label>
+          <label class="field"><span class="label">교구</span>
+            <select id="sKit" class="input"></select></label>
+          <label class="field"><span class="label">날짜</span>
+            <input id="sDate" type="date" class="input" /></label>
+          <div class="field" style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap">
+            <label style="display:flex; align-items:center; gap:6px; font-size:14px; padding-bottom:10px">
+              <input id="sPast" type="checkbox" /> 지난 예약도 보기</label>
+            <button class="btn-soft" id="sReset" style="margin-bottom:6px">초기화</button>
+          </div>
+        </div>
+        <ul class="list" id="resultList"></ul>
+      </div>
+    </section>
+
+    <!-- 통계 탭 -->
+    <section id="tab-stats" class="hidden">
+      <div class="card">
+        <div class="toolbar">
+          <select id="statRange" class="input" style="width:auto">
+            <option value="week">이번 주</option>
+            <option value="month">이번 달</option>
+          </select>
+          <button class="btn-soft" id="statRefresh">새로고침</button>
+        </div>
+        <p class="summary" id="statSummary"></p>
+        <div class="stats-grid">
+          <div class="wide"><h2>교구별 이용률</h2><div class="chart-box"><canvas id="chartUsage"></canvas></div></div>
+          <div><h2>요일·교시별 혼잡도</h2><div class="chart-box"><canvas id="chartBusy"></canvas></div></div>
+          <div><h2>학년별 이용 횟수</h2><div class="chart-box"><canvas id="chartGrade"></canvas></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 취소 확인 창 -->
+  <dialog id="cancelDialog">
+    <p id="cancelText"></p>
+    <label class="field"><span class="label">취소용 PIN</span>
+      <input id="cancelPin" type="password" class="input" inputmode="numeric" maxlength="4" placeholder="숫자 4자리" autocomplete="off" /></label>
+    <div class="dialog-actions">
+      <button class="btn-soft" id="cancelClose">닫기</button>
+      <button class="btn-danger" id="cancelConfirm">예약 취소</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // ===== 여기 두 줄만 바꾸세요 (Supabase → Settings → API Keys) =====
+    const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_YOUR-KEY';
+    // ===================================================================
+
+    // reservations는 cancel_pin을 뺀 열만 조회할 수 있어요 (select('*') 쓰지 않기)
+    const RES_COLS = 'id, kit_id, reserved_date, period, teacher_name, grade, class_no, purpose, created_at';
+    const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+
+    const $ = (id) => document.getElementById(id);
+    let db = null;
+    let kits = [];                 // [{id, name, target_grade, quantity}]
+    const holidays = new Map();    // 'YYYY-MM-DD' → 이름
+    let weekStart = null;          // 시간표 주의 월요일
+    let pendingCancel = null;      // 취소 창에 띄운 예약
+    const charts = {};
+
+    // ---------- 날짜 (한국 시간 기준 'YYYY-MM-DD', toISOString 쓰지 않기) ----------
+    function ymd(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function parseYmd(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+    function addDays(d, n) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+    function mondayOf(d) { return addDays(d, -((d.getDay() + 6) % 7)); }
+    function today() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+    function dateLabel(s) { const d = parseYmd(s); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`; }
+    function shortLabel(d) { return `${d.getMonth() + 1}월 ${d.getDate()}일`; }
+    const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+    const maxPeriod = (d) => (d.getDay() === 3 ? 5 : 6); // 수요일은 5교시까지
+
+    // ---------- 작은 도구 ----------
+    function el(tag, props = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'class') node.className = v;
+        else if (k === 'text') node.textContent = v; // 화면 글자는 textContent로만
+        else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v);
+      }
+      children.forEach((c) => c != null && node.append(c));
+      return node;
+    }
+    let toastTimer;
+    function toast(msg, isError = false) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.toggle('error', isError);
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+    }
+    const kitName = (id) => (kits.find((k) => k.id === id) || {}).name || '알 수 없는 교구';
+    const classLabel = (r) => `${r.grade}학년${r.class_no ? ' ' + r.class_no + '반' : ''}`;
+
+    // DB 오류 코드를 선생님이 알아듣는 말로
+    function errorMessage(error) {
+      const code = error && error.code;
+      const msg = (error && (error.message || '')) + ' ' + ((error && error.details) || '');
+      if (code === '23505') return '이미 예약된 시간입니다. 다른 교시나 날짜를 골라 주세요.';
+      if (code === '23514') {
+        if (msg.includes('no_weekend')) return '주말에는 예약할 수 없습니다.';
+        if (msg.includes('no_wed_6th')) return '수요일은 5교시까지만 예약할 수 있습니다.';
+        if (msg.includes('cancel_pin_format')) return 'PIN은 숫자 4자리로 입력해 주세요.';
+        return '입력값이 허용 범위를 벗어났습니다.';
+      }
+      if (code === 'P0001') return '공휴일에는 예약할 수 없습니다.';
+      if (code === '23503') return '존재하지 않는 교구입니다. 새로고침 후 다시 시도해 주세요.';
+      if (code === '42501') return '권한이 없습니다. Supabase의 RLS 정책을 확인해 주세요.';
+      return '오류가 발생했습니다: ' + ((error && error.message) || '알 수 없는 오류');
+    }
+
+    // ---------- 처음 불러오기 ----------
+    async function loadBase() {
+      const [k, h] = await Promise.all([
+        db.from('kits').select('id, name, target_grade, quantity').order('id'),
+        db.from('holidays').select('holiday_date, name'),
+      ]);
+      if (k.error) throw k.error;
+      if (h.error) throw h.error;
+      kits = k.data;
+      holidays.clear();
+      h.data.forEach((row) => holidays.set(row.holiday_date, row.name));
+
+      const kitOption = (x) => el('option', { value: x.id, text: `${x.name}${x.target_grade ? ' · ' + x.target_grade + '학년용' : ''} · ${x.quantity}개` });
+      $('fKit').replaceChildren(...kits.map(kitOption));
+      $('ttKit').replaceChildren(...kits.map((x) => el('option', { value: x.id, text: x.name })));
+      $('sKit').replaceChildren(el('option', { value: '', text: '전체' }), ...kits.map((x) => el('option', { value: x.id, text: x.name })));
+    }
+
+    function fillStaticSelects() {
+      $('fGrade').replaceChildren(...[1, 2, 3, 4, 5, 6].map((g) => el('option', { value: g, text: `${g}학년` })));
+      $('fPeriod').replaceChildren(
+        el('option', { value: '', text: '교시 선택' }),
+        ...[1, 2, 3, 4, 5, 6].map((p) => el('option', { value: p, text: `${p}교시` }))
+      );
+    }
+
+    function defaultDate() {
+      let d = today();
+      while (isWeekend(d)) d = addDays(d, 1);
+      return d;
+    }
+
+    // 수요일이면 6교시를 막기
+    function syncPeriodOptions() {
+      const v = $('fDate').value;
+      const isWed = v && parseYmd(v).getDay() === 3;
+      const six = $('fPeriod').querySelector('option[value="6"]');
+      six.disabled = !!isWed;
+      $('periodHint').classList.toggle('hidden', !isWed);
+      if (isWed && $('fPeriod').value === '6') $('fPeriod').value = '';
+    }
+
+    // ---------- F1. 예약 등록 ----------
+    function validate(row) {
+      if (!row.kit_id) return '교구를 골라 주세요.';
+      if (!row.reserved_date) return '날짜를 골라 주세요.';
+      const d = parseYmd(row.reserved_date);
+      if (isWeekend(d)) return '주말에는 예약할 수 없습니다.';
+      if (d < today()) return '지난 날짜는 예약할 수 없습니다.';
+      if (holidays.has(row.reserved_date)) return `${holidays.get(row.reserved_date)}이라 예약할 수 없습니다.`;
+      if (!row.period) return '교시를 골라 주세요.';
+      if (row.period > maxPeriod(d)) return '수요일은 5교시까지만 예약할 수 있습니다.';
+      if (!row.teacher_name) return '교사 이름을 입력해 주세요.';
+      if (row.class_no !== null && !(Number.isInteger(row.class_no) && row.class_no >= 1 && row.class_no <= 15)) return '반은 1~15 사이 숫자로 입력해 주세요.';
+      if (!/^[0-9]{4}$/.test(row.cancel_pin)) return 'PIN은 숫자 4자리로 입력해 주세요.';
+      return null;
+    }
+
+    async function save() {
+      const classRaw = $('fClass').value.trim();
+      const row = {
+        kit_id: Number($('fKit').value) || null,
+        reserved_date: $('fDate').value,
+        period: Number($('fPeriod').value) || null,
+        teacher_name: $('fTeacher').value.trim(),
+        grade: Number($('fGrade').value),
+        class_no: classRaw === '' ? null : Number(classRaw),
+        purpose: $('fPurpose').value.trim() || null,
+        cancel_pin: $('fPin').value.trim(),
+      };
+      const problem = validate(row);
+      if (problem) { toast(problem, true); return; }
+
+      const btn = $('saveBtn');
+      btn.disabled = true;
+      btn.textContent = '저장 중…';
+      const { error } = await db.from('reservations').insert(row);
+      btn.disabled = false;
+      btn.textContent = '예약하기';
+
+      if (error) {
+        toast(errorMessage(error), true);
+      } else {
+        toast(`${dateLabel(row.reserved_date)} ${row.period}교시 ${kitName(row.kit_id)} 예약 완료!`);
+        $('fPurpose').value = '';
+        $('fPin').value = '';
+      }
+      // 성공·실패와 상관없이 그 교구·그 주로 맞추고 새로 고침 (먼저 잡힌 예약이 바로 보이게)
+      $('ttKit').value = row.kit_id;
+      weekStart = mondayOf(parseYmd(row.reserved_date));
+      await refreshAll();
+    }
+
+    // ---------- F2. 주간 시간표 ----------
+    async function loadTimetable() {
+      const kitId = Number($('ttKit').value);
+      const days = [0, 1, 2, 3, 4].map((i) => addDays(weekStart, i));
+      $('weekRange').textContent = `${shortLabel(days[0])} ~ ${shortLabel(days[4])}`;
+
+      const { data, error } = await db.from('reservations').select(RES_COLS)
+        .eq('kit_id', kitId).gte('reserved_date', ymd(days[0])).lte('reserved_date', ymd(days[4]));
+      if (error) { toast(errorMessage(error), true); return; }
+      const booked = new Map(data.map((r) => [`${r.reserved_date}|${r.period}`, r]));
+      const todayStr = ymd(today());
+
+      const head = el('tr', {}, el('th', { text: '' }), ...days.map((d) => {
+        const key = ymd(d);
+        const th = el('th', { class: key === todayStr ? 'today' : '' }, DOW[d.getDay()], el('span', { class: 'd', text: `${d.getMonth() + 1}/${d.getDate()}${key === todayStr ? ' 오늘' : ''}` }));
+        if (holidays.has(key)) th.append(el('span', { class: 'hol', text: holidays.get(key) }));
+        return th;
+      }));
+
+      const rows = [1, 2, 3, 4, 5, 6].map((p) => el('tr', {}, el('td', { class: 'p', text: `${p}교시` }), ...days.map((d) => {
+        const key = ymd(d);
+        const r = booked.get(`${key}|${p}`);
+        const isToday = key === todayStr;
+        if (r) {
+          const td = el('td', { class: 'cell booked', title: r.purpose || '' }, el('b', { text: r.teacher_name }), classLabel(r));
+          return td;
+        }
+        if (p > maxPeriod(d) || holidays.has(key) || d < today()) {
+          return el('td', { class: 'cell blocked', text: p > maxPeriod(d) || holidays.has(key) ? '—' : '' });
+        }
+        return el('td', { class: `cell${isToday ? ' today' : ''}` },
+          el('button', { class: 'add', text: '+ 예약', onclick: () => pickSlot(kitId, key, p) }));
+      })));
+
+      $('timetable').replaceChildren(el('thead', {}, head), el('tbody', {}, ...rows));
+    }
+
+    function pickSlot(kitId, dateStr, period) {
+      $('fKit').value = kitId;
+      $('fDate').value = dateStr;
+      syncPeriodOptions();
+      $('fPeriod').value = period;
+      $('formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => $('fTeacher').focus({ preventScroll: true }), 300);
+    }
+
+    // ---------- F3. 검색·취소 ----------
+    async function loadList() {
+      let q = db.from('reservations').select(RES_COLS);
+      const name = $('sTeacher').value.trim();
+      if (name) q = q.ilike('teacher_name', `%${name}%`);
+      if ($('sKit').value) q = q.eq('kit_id', Number($('sKit').value));
+      if ($('sDate').value) q = q.eq('reserved_date', $('sDate').value);
+      else if (!$('sPast').checked) q = q.gte('reserved_date', ymd(today()));
+      const { data, error } = await q.order('reserved_date').order('period').limit(200);
+      if (error) { toast(errorMessage(error), true); return; }
+
+      if (!data.length) {
+        $('resultList').replaceChildren(el('li', { class: 'empty', text: '조건에 맞는 예약이 없습니다.' }));
+        return;
+      }
+      $('resultList').replaceChildren(...data.map((r) => el('li', {},
+        el('div', { class: 'main' },
+          el('div', { class: 'when', text: `${dateLabel(r.reserved_date)} ${r.period}교시 · ${kitName(r.kit_id)}` }),
+          el('div', { class: 'who', text: `${r.teacher_name} 선생님 · ${classLabel(r)}${r.purpose ? ' · ' + r.purpose : ''}` })),
+        el('button', { class: 'btn-danger', text: '취소', onclick: () => openCancel(r) })
+      )));
+    }
+
+    function openCancel(r) {
+      pendingCancel = r;
+      $('cancelText').textContent = `${dateLabel(r.reserved_date)} ${r.period}교시 ${kitName(r.kit_id)} (${r.teacher_name}) 예약을 취소할까요?`;
+      $('cancelPin').value = '';
+      $('cancelDialog').showModal();
+      $('cancelPin').focus();
+    }
+
+    async function confirmCancel() {
+      const pin = $('cancelPin').value.trim();
+      if (!/^[0-9]{4}$/.test(pin)) { toast('PIN은 숫자 4자리로 입력해 주세요.', true); return; }
+      const { data, error } = await db.rpc('cancel_reservation', { p_id: pendingCancel.id, p_pin: pin });
+      if (error) { toast(errorMessage(error), true); return; }
+      if (data === true) {
+        $('cancelDialog').close();
+        toast('예약을 취소했어요.');
+        await refreshAll();
+      } else {
+        toast('PIN이 맞지 않거나 이미 취소된 예약입니다.', true);
+      }
+    }
+
+    // ---------- F4. 통계 ----------
+    function statRange() {
+      const t = today();
+      if ($('statRange').value === 'week') { const s = mondayOf(t); return [s, addDays(s, 4)]; }
+      return [new Date(t.getFullYear(), t.getMonth(), 1), new Date(t.getFullYear(), t.getMonth() + 1, 0)];
+    }
+
+    async function loadStats() {
+      if ($('tab-stats').classList.contains('hidden')) return; // 통계 탭이 보일 때만
+      if (!window.Chart) { $('statSummary').textContent = '차트 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
+      const [start, end] = statRange();
+      const { data, error } = await db.from('reservations').select('kit_id, reserved_date, period, grade')
+        .gte('reserved_date', ymd(start)).lte('reserved_date', ymd(end));
+      if (error) { toast(errorMessage(error), true); return; }
+
+      // 예약 가능 칸 수: 공휴일을 뺀 평일마다 6칸, 수요일은 5칸
+      let days = 0, slots = 0;
+      for (let d = start; d <= end; d = addDays(d, 1)) {
+        if (isWeekend(d) || holidays.has(ymd(d))) continue;
+        days += 1;
+        slots += maxPeriod(d);
+      }
+      $('statSummary').textContent = `기간 ${shortLabel(start)} ~ ${shortLabel(end)} · 예약 가능한 평일 ${days}일 · 교구당 ${slots}칸 · 예약 ${data.length}건`;
+
+      // 1. 교구별 이용률
+      const counts = kits.map((k) => data.filter((r) => r.kit_id === k.id).length);
+      const rates = counts.map((c) => (slots ? Math.round((c / slots) * 1000) / 10 : 0));
+      drawChart('chartUsage', {
+        type: 'bar',
+        data: { labels: kits.map((k) => k.name), datasets: [{ data: rates, backgroundColor: '#a99cf5', borderRadius: 6 }] },
+        options: {
+          indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false },
+            tooltip: { callbacks: { label: (c) => `${rates[c.dataIndex]}% (${counts[c.dataIndex]}건 / ${slots}칸)` } } },
+          scales: { x: { min: 0, max: 100, ticks: { callback: (v) => v + '%' } } },
+        },
+      });
+
+      // 2. 요일·교시별 혼잡도 (버블)
+      const busy = {};
+      data.forEach((r) => {
+        const dow = parseYmd(r.reserved_date).getDay();
+        const key = `${dow}|${r.period}`;
+        busy[key] = (busy[key] || 0) + 1;
+      });
+      const maxBusy = Math.max(1, ...Object.values(busy));
+      const points = Object.entries(busy).map(([k, n]) => {
+        const [dow, p] = k.split('|').map(Number);
+        return { x: dow, y: p, r: 6 + (n / maxBusy) * 16, n };
+      });
+      drawChart('chartBusy', {
+        type: 'bubble',
+        data: { datasets: [{ data: points, backgroundColor: 'rgba(111,168,245,.55)', borderColor: '#6fa8f5' }] },
+        options: {
+          maintainAspectRatio: false, plugins: { legend: { display: false },
+            tooltip: { callbacks: { label: (c) => `${DOW[c.raw.x]}요일 ${c.raw.y}교시: ${c.raw.n}건` } } },
+          scales: {
+            x: { min: 0.5, max: 5.5, afterBuildTicks: (a) => { a.ticks = [1, 2, 3, 4, 5].map((v) => ({ value: v })); }, ticks: { callback: (v) => DOW[v] } },
+            y: { min: 0.5, max: 6.5, reverse: true, afterBuildTicks: (a) => { a.ticks = [1, 2, 3, 4, 5, 6].map((v) => ({ value: v })); }, ticks: { callback: (v) => v + '교시' } },
+          },
+        },
+      });
+
+      // 3. 학년별 이용 횟수
+      const byGrade = [1, 2, 3, 4, 5, 6].map((g) => data.filter((r) => r.grade === g).length);
+      drawChart('chartGrade', {
+        type: 'bar',
+        data: { labels: ['1학년', '2학년', '3학년', '4학년', '5학년', '6학년'], datasets: [{ data: byGrade, backgroundColor: '#8fd3b0', borderRadius: 6 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+      });
+    }
+
+    function drawChart(id, config) {
+      if (charts[id]) charts[id].destroy(); // 다시 그릴 때는 이전 차트를 지우기
+      Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+      Chart.defaults.color = '#6b6880';
+      charts[id] = new Chart($(id), config);
+    }
+
+    // ---------- 공통 ----------
+    async function refreshAll() {
+      await Promise.all([loadTimetable(), loadList(), loadStats()]);
+    }
+
+    function showTab(name) {
+      document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+      $('tab-book').classList.toggle('hidden', name !== 'book');
+      $('tab-stats').classList.toggle('hidden', name !== 'stats');
+      if (name === 'stats') loadStats();
+    }
+
+    function stopWith(html) {
+      const box = $('configNotice');
+      box.innerHTML = html; // 우리가 쓴 고정 문구만 넣음
+      box.classList.remove('hidden');
+      document.querySelectorAll('.tabs, #tab-book, #tab-stats').forEach((n) => n.classList.add('hidden'));
+    }
+
+    async function init() {
+      if (SUPABASE_URL.includes('YOUR-PROJECT') || SUPABASE_KEY.includes('YOUR-KEY')) {
+        stopWith('키를 넣어 주세요. <code>index.html</code> 맨 아래 <code>&lt;script&gt;</code>의 <code>SUPABASE_URL</code>과 <code>SUPABASE_KEY</code>에 Project URL과 공개 키(sb_publishable_...)를 붙여 넣으면 시작돼요.');
+        return;
+      }
+      if (!window.supabase) { stopWith('Supabase 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
+
+      db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      window.db = db; // 콘솔에서 동시 예약 실험할 때 쓰는 이름
+
+      fillStaticSelects();
+      const d = defaultDate();
+      $('fDate').value = ymd(d);
+      $('fDate').min = ymd(today());
+      syncPeriodOptions();
+      weekStart = mondayOf(d);
+
+      try {
+        await loadBase();
+      } catch (e) {
+        stopWith('데이터를 불러오지 못했어요. URL·키와 SQL 실행 여부를 확인해 주세요.');
+        console.error(e);
+        return;
+      }
+      await refreshAll();
+    }
+
+    // ---------- 이벤트 ----------
+    $('saveBtn').addEventListener('click', save);
+    $('fDate').addEventListener('change', syncPeriodOptions);
+    $('ttKit').addEventListener('change', loadTimetable);
+    $('prevWeek').addEventListener('click', () => { weekStart = addDays(weekStart, -7); loadTimetable(); });
+    $('nextWeek').addEventListener('click', () => { weekStart = addDays(weekStart, 7); loadTimetable(); });
+    $('thisWeek').addEventListener('click', () => { weekStart = mondayOf(defaultDate()); loadTimetable(); });
+    let searchTimer;
+    $('sTeacher').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadList, 300); });
+    ['sKit', 'sDate', 'sPast'].forEach((id) => $(id).addEventListener('change', loadList));
+    $('sReset').addEventListener('click', () => { $('sTeacher').value = ''; $('sKit').value = ''; $('sDate').value = ''; $('sPast').checked = false; loadList(); });
+    $('cancelConfirm').addEventListener('click', confirmCancel);
+    $('cancelClose').addEventListener('click', () => $('cancelDialog').close());
+    $('cancelPin').addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmCancel(); });
+    document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
+    $('statRange').addEventListener('change', loadStats);
+    $('statRefresh').addEventListener('click', loadStats);
+
+    init();
+  </script>
+</body>
+</html>
